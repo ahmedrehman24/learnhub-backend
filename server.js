@@ -35,12 +35,14 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 5000;
 
-// Middleware
+/* =========================
+   MIDDLEWARE
+========================= */
 app.use(cors());
 app.use(express.json());
 
 /* =========================
-   ROOT ROUTE FIX
+   ROOT ROUTE
 ========================= */
 app.get('/', (req, res) => {
   res.send('Backend is running successfully');
@@ -60,22 +62,27 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/stats', statsRoutes);
 
-// Static uploads folder
+/* =========================
+   STATIC FOLDER
+========================= */
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 /* =========================
    SOCKET.IO
 ========================= */
 io.on('connection', (socket) => {
+
   console.log('A user connected via WebSocket');
 
   socket.on('join_course_room', (courseId) => {
     socket.join(courseId);
-    console.log(`User joined course room: ${courseId}`);
+    console.log(`User joined room: ${courseId}`);
   });
 
   socket.on('send_message', async (data) => {
+
     try {
+
       const { courseId, senderId, text } = data;
 
       const newMessage = await Message.create({
@@ -84,35 +91,52 @@ io.on('connection', (socket) => {
         text,
       });
 
-      const populatedMessage = await Message.findById(newMessage._id)
+      const populatedMessage = await Message
+        .findById(newMessage._id)
         .populate('sender', 'name role');
 
-      io.to(courseId).emit('receive_message', populatedMessage);
+      io.to(courseId).emit(
+        'receive_message',
+        populatedMessage
+      );
 
     } catch (error) {
-      console.error('Error sending message:', error);
+
+      console.error(
+        'Error sending message:',
+        error
+      );
+
     }
+
   });
 
   socket.on('disconnect', () => {
-    console.log('A user disconnected');
+    console.log('User disconnected');
   });
+
 });
 
 /* =========================
    DATABASE CONNECTION
 ========================= */
 mongoose.connect(process.env.MONGO_URI)
+
   .then(async () => {
 
-    console.log('Connected to MongoDB successfully!');
+    console.log(
+      'Connected to MongoDB successfully!'
+    );
 
-    // Seed default admin
+    /* =========================
+       SEED ADMIN
+    ========================= */
     const adminExists = await User.findOne({
       email: 'admin@example.com',
     });
 
     if (!adminExists) {
+
       await User.create({
         name: 'Admin',
         email: 'admin@example.com',
@@ -121,12 +145,17 @@ mongoose.connect(process.env.MONGO_URI)
       });
 
       console.log('Default admin seeded.');
+
     }
 
-    // Seed default categories
-    const Category = (await import('./models/Category.js')).default;
+    /* =========================
+       SEED CATEGORIES
+    ========================= */
+    const Category =
+      (await import('./models/Category.js')).default;
 
-    const catCount = await Category.countDocuments();
+    const catCount =
+      await Category.countDocuments();
 
     if (catCount === 0) {
 
@@ -144,16 +173,39 @@ mongoose.connect(process.env.MONGO_URI)
         defaultCats.map((name) => ({ name }))
       );
 
-      console.log('Default categories seeded.');
+      console.log(
+        'Default categories seeded.'
+      );
+
     }
 
-    server.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
+    /* =========================
+       LOCAL SERVER ONLY
+    ========================= */
+    if (process.env.NODE_ENV !== 'production') {
+
+      server.listen(PORT, () => {
+
+        console.log(
+          `Server running on port ${PORT}`
+        );
+
+      });
+
+    }
 
   })
+
   .catch((error) => {
-    console.error('MongoDB connection error:', error);
+
+    console.error(
+      'MongoDB connection error:',
+      error
+    );
+
   });
 
+/* =========================
+   EXPORT APP
+========================= */
 export default app;
